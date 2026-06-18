@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alabama 2024 Legislative District Competitiveness</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --blue: #1565c0;
+      --red: #c62828;
+      --ink: #1f2328;
+      --muted: #6a737d;
+      --line: #d0d7de;
+      --bg: #f6f8fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: #fff;
+    }
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(380px, 430px) minmax(0, 1fr);
+      overflow: hidden;
+    }
+    aside {
+      border-right: 1px solid var(--line);
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    header {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 {
+      font-size: 21px;
+      line-height: 1.15;
+      margin: 0 0 12px;
+      letter-spacing: 0;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .seg {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-weight: 700;
+      padding: 9px 8px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .seg.active {
+      background: #24292f;
+      color: #fff;
+      border-color: #24292f;
+    }
+    .search {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font-size: 14px;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfd;
+      font-size: 13px;
+    }
+    .summary strong {
+      display: block;
+      font-size: 20px;
+      margin-bottom: 2px;
+    }
+    .seat-strip {
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      padding: 10px 18px 12px;
+    }
+    .seat-strip-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+    .seat-strip-scroll {
+      overflow-x: auto;
+      padding: 2px 0 6px;
+    }
+    .seat-bars {
+      display: flex;
+      align-items: stretch;
+      min-height: 34px;
+    }
+    .seat-bar {
+      appearance: none;
+      border: 1px solid rgba(27,31,36,.28);
+      border-left-width: 0;
+      color: #111;
+      cursor: pointer;
+      flex: 0 0 29px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      min-width: 29px;
+      padding: 0;
+      position: relative;
+      text-shadow: 0 1px 0 rgba(255,255,255,.55);
+    }
+    .seat-bar:first-child {
+      border-left-width: 1px;
+      border-radius: 4px 0 0 4px;
+    }
+    .seat-bar:last-child {
+      border-radius: 0 4px 4px 0;
+    }
+    .seat-bar.median::after {
+      background: #111;
+      bottom: -6px;
+      content: "";
+      height: 6px;
+      left: 50%;
+      position: absolute;
+      transform: translateX(-50%);
+      width: 2px;
+    }
+    .seat-bar.selected {
+      box-shadow: inset 0 0 0 2px #111;
+      z-index: 1;
+    }
+    .seat-scale {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 3px;
+    }
+    .table-wrap {
+      overflow: auto;
+      flex: 1;
+      min-height: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f6f8fa;
+      color: #57606a;
+      text-align: left;
+      font-size: 12px;
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    th button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      padding: 0;
+      text-align: inherit;
+      width: 100%;
+    }
+    th button:hover,
+    th button.active {
+      color: var(--ink);
+    }
+    th button .sort-mark {
+      display: inline-block;
+      width: 10px;
+      color: var(--muted);
+      font-size: 10px;
+      margin-left: 3px;
+    }
+    td {
+      padding: 8px;
+      border-bottom: 1px solid #eaeef2;
+      white-space: nowrap;
+    }
+    tr {
+      cursor: pointer;
+    }
+    tr:hover, tr.selected {
+      background: #fff8c5;
+    }
+    .rank { width: 42px; text-align: right; color: var(--muted); }
+    .dist { font-weight: 700; }
+    .right { text-align: right; }
+    .winner-Harris { color: var(--blue); font-weight: 700; }
+    .winner-Trump { color: var(--red); font-weight: 700; }
+    .winner-DEM { color: var(--blue); font-weight: 700; }
+    .winner-REP { color: var(--red); font-weight: 700; }
+    main { position: relative; min-width: 0; }
+    #map { height: 100%; width: 100%; background: #eef2f5; }
+    .legend {
+      position: absolute;
+      z-index: 500;
+      right: 16px;
+      bottom: 20px;
+      background: rgba(255,255,255,.96);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 18px rgba(27,31,36,.12);
+      width: 320px;
+      font-size: 12px;
+    }
+    .legend-title {
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .ramp {
+      height: 12px;
+      background: linear-gradient(
+        90deg,
+        #520007 0%, #520007 5.56%,
+        #730006 5.56%, #730006 11.11%,
+        #8a0812 11.11%, #8a0812 16.67%,
+        #a50f15 16.67%, #a50f15 22.22%,
+        #cb181d 22.22%, #cb181d 27.78%,
+        #ef3b2c 27.78%, #ef3b2c 33.33%,
+        #fb6a4a 33.33%, #fb6a4a 38.89%,
+        #fc9272 38.89%, #fc9272 44.44%,
+        #fcbba1 44.44%, #fcbba1 50%,
+        #c6dbef 50%, #c6dbef 55.56%,
+        #9ecae1 55.56%, #9ecae1 61.11%,
+        #6baed6 61.11%, #6baed6 66.67%,
+        #4292c6 66.67%, #4292c6 72.22%,
+        #2171b5 72.22%, #2171b5 77.78%,
+        #08519c 77.78%, #08519c 83.33%,
+        #064785 83.33%, #064785 88.89%,
+        #08386f 88.89%, #08386f 94.44%,
+        #08264f 94.44%, #08264f 100%
+      );
+      border: 1px solid #c9d1d9;
+      margin-bottom: 5px;
+    }
+    .legend-labels {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    .detail-panel {
+      position: absolute;
+      z-index: 650;
+      right: 16px;
+      top: 16px;
+      width: 340px;
+      max-width: calc(100% - 32px);
+      background: rgba(255,255,255,.97);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      box-shadow: 0 12px 28px rgba(27,31,36,.16);
+      display: none;
+      overflow: hidden;
+    }
+    .detail-panel.open {
+      display: block;
+    }
+    .detail-head {
+      align-items: start;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+      padding: 12px 14px 10px;
+    }
+    .detail-title {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .detail-subtitle {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+    .detail-close {
+      appearance: none;
+      background: #f6f8fa;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 700;
+      height: 28px;
+      line-height: 1;
+      width: 28px;
+    }
+    .detail-body {
+      padding: 12px 14px 14px;
+    }
+    .detail-stat-grid {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: 1fr 1fr;
+    }
+    .detail-stat {
+      border: 1px solid #eaeef2;
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .detail-stat strong {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 2px;
+    }
+    .detail-stat span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .detail-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      margin-top: 10px;
+    }
+    .popup-title { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+    .popup-grid {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 3px 12px;
+      font-size: 13px;
+    }
+    @media (max-width: 800px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: 44vh 56vh; }
+      aside { order: 2; border-right: 0; border-top: 1px solid var(--line); }
+      main { order: 1; }
+      .legend { width: calc(100% - 32px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <header>
+        <h1>Alabama Legislative District Competitiveness</h1>
+        <div class="controls">
+          <button class="seg active" id="houseBtn">State House</button>
+          <button class="seg" id="senateBtn">State Senate</button>
+        </div>
+        <div class="controls">
+          <button class="seg active" id="presBtn">2024 President</button>
+          <button class="seg" id="primaryBtn">CD5 Primary</button>
+          <button class="seg" id="runoffBtn">CD5 Runoff</button>
+        </div>
+        <input class="search" id="search" placeholder="Filter district or winner" />
+      </header>
+      <section class="summary">
+        <div><strong id="seatCount">0</strong><span>districts</span></div>
+        <div><strong id="medianMargin">0.0</strong><span>median margin</span></div>
+      </section>
+      <section class="seat-strip">
+        <div class="seat-strip-head">
+          <span id="seatStripTitle">Most Democratic to least Democratic</span>
+          <span id="medianSeatLabel">Median: --</span>
+        </div>
+        <div class="seat-strip-scroll">
+          <div class="seat-bars" id="seatBars"></div>
+        </div>
+        <div class="seat-scale"><span>Most Dem</span><span>Least Dem</span></div>
+      </section>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="rank"><button type="button" data-sort="rank">Rank<span class="sort-mark"></span></button></th>
+              <th><button type="button" data-sort="district">District<span class="sort-mark"></span></button></th>
+              <th><button type="button" data-sort="winner">Winner<span class="sort-mark"></span></button></th>
+              <th class="right"><button type="button" data-sort="margin">Margin<span class="sort-mark"></span></button></th>
+              <th class="right"><button type="button" data-sort="share" id="shareHeader">Harris%<span class="sort-mark"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="districtRows"></tbody>
+        </table>
+      </div>
+    </aside>
+    <main>
+      <div id="map"></div>
+      <aside class="detail-panel" id="detailPanel" aria-hidden="true">
+        <div class="detail-head">
+          <div>
+            <div class="detail-title" id="detailTitle">District</div>
+            <div class="detail-subtitle" id="detailSubtitle">Precinct map</div>
+          </div>
+          <button class="detail-close" id="detailClose" type="button" title="Close">x</button>
+        </div>
+        <div class="detail-body" id="detailBody"></div>
+      </aside>
+      <div class="legend">
+        <div class="legend-title" id="legendTitle">2024 presidential two-party margin</div>
+        <div class="ramp"></div>
+        <div class="legend-labels"><span id="legendLeft">Trump +50</span><span>Tie</span><span id="legendRight">Harris +50</span></div>
+      </div>
+    </main>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const map = L.map('map', { zoomControl: false }).setView([32.8, -86.8], 7);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+      maxZoom: 12,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    }).addTo(map);
+
+    let chamber = 'house';
+    let view = 'presidential';
+    let layer = null;
+    let precinctLayer = null;
+    let selectedId = null;
+    let sortKey = 'rank';
+    let sortDir = 'asc';
+    const rowsEl = document.getElementById('districtRows');
+    const seatBarsEl = document.getElementById('seatBars');
+    const detailPanel = document.getElementById('detailPanel');
+    const detailTitle = document.getElementById('detailTitle');
+    const detailSubtitle = document.getElementById('detailSubtitle');
+    const detailBody = document.getElementById('detailBody');
+    const detailClose = document.getElementById('detailClose');
+    const searchEl = document.getElementById('search');
+    const houseBtn = document.getElementById('houseBtn');
+    const senateBtn = document.getElementById('senateBtn');
+    const presBtn = document.getElementById('presBtn');
+    const primaryBtn = document.getElementById('primaryBtn');
+    const runoffBtn = document.getElementById('runoffBtn');
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function colorFor(margin) {
+      const red = ['#fcbba1', '#fc9272', '#fb6a4a', '#ef3b2c', '#cb181d', '#a50f15', '#8a0812', '#730006', '#520007'];
+      const blue = ['#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#064785', '#08386f', '#08264f'];
+      const abs = Math.abs(margin);
+      if (abs < 0.0005) return '#d8dee4';
+      const idx = Math.min(8, Math.floor(abs * 10));
+      return margin < 0 ? red[idx] : blue[idx];
+    }
+    function pct(v) { return (v * 100).toFixed(1) + '%'; }
+    function signedMargin(margin) {
+      const labels = viewLabels();
+      if (margin > 0) return labels.dem + ' +' + (margin * 100).toFixed(1);
+      if (margin < 0) return labels.rep + ' +' + (Math.abs(margin) * 100).toFixed(1);
+      return 'Tie';
+    }
+    function chamberName() { return chamber === 'house' ? 'State House' : 'State Senate'; }
+    function activeData() { return window.AL_LEG_DATA[view][chamber]; }
+    function features() { return activeData().features; }
+    function precinctFeatures(id) { return (activeData().precincts || {})[id] || []; }
+    function districtById(id) { return features().map(f => f.properties).find(p => p.district === id); }
+    function viewLabels() {
+      return view === 'presidential'
+        ? { dem: 'Harris', rep: 'Trump', title: '2024 presidential two-party margin', share: 'Harris%' }
+        : view === 'cd5Primary'
+          ? { dem: 'DEM', rep: 'REP', title: '2026 CD5 primary turnout margin', share: 'DEM%' }
+          : { dem: 'DEM', rep: 'REP', title: '2026 CD5 runoff turnout margin', share: 'DEM%' };
+    }
+
+    function styleFeature(feature) {
+      return {
+        color: selectedId === feature.properties.district ? '#111' : '#555',
+        weight: selectedId === feature.properties.district ? 2.4 : 0.8,
+        fillColor: colorFor(feature.properties.margin),
+        fillOpacity: 0.88,
+      };
+    }
+    function precinctStyle(feature) {
+      const p = feature.properties;
+      return {
+        color: '#fff',
+        weight: 0.45,
+        fillColor: p.total ? colorFor(p.margin) : '#d8dee4',
+        fillOpacity: 0.92,
+      };
+    }
+    function precinctPopupHtml(p) {
+      const name = [p.County, p.Precinct].filter(Boolean).join(' - ');
+      return `<div class="popup-title">${name || 'Precinct'}</div>
+        <div class="popup-grid">
+          <span>Margin</span><strong>${signedMargin(p.margin)}</strong>
+          <span>${viewLabels().dem}</span><strong>${p.harris.toLocaleString()} (${pct(p.dem_share)})</strong>
+          <span>${viewLabels().rep}</span><strong>${p.trump.toLocaleString()} (${pct(1 - p.dem_share)})</strong>
+        </div>`;
+    }
+    function popupHtml(p) {
+      return `<div class="popup-title">${p.NAMELSAD}</div>
+        <div class="popup-grid">
+          <span>Competitiveness rank</span><strong>${p.competitive_rank}</strong>
+          <span>Winner</span><strong class="winner-${p.winner}">${p.winner}</strong>
+          <span>Margin</span><strong>${signedMargin(p.margin)}</strong>
+          <span>${viewLabels().dem}</span><strong>${p.harris.toLocaleString()} (${pct(p.dem_share)})</strong>
+          <span>${viewLabels().rep}</span><strong>${p.trump.toLocaleString()} (${pct(1 - p.dem_share)})</strong>
+        </div>`;
+    }
+    function selectDistrict(id, zoom = false) {
+      selectedId = id;
+      layer.eachLayer(l => {
+        const p = l.feature.properties;
+        l.setStyle(styleFeature(l.feature));
+        if (p.district === id) {
+          if (zoom) openDistrictDetail(id, l);
+        }
+      });
+      [...rowsEl.querySelectorAll('tr')].forEach(tr => tr.classList.toggle('selected', tr.dataset.id === id));
+      [...rowsEl.querySelectorAll('tr.selected')].forEach(tr => tr.scrollIntoView({ block: 'nearest' }));
+      updateSeatSelection();
+    }
+    function updateSeatSelection() {
+      [...seatBarsEl.querySelectorAll('.seat-bar')].forEach(btn => btn.classList.toggle('selected', btn.dataset.id === selectedId));
+    }
+    function closeDistrictDetail() {
+      if (precinctLayer) {
+        precinctLayer.remove();
+        precinctLayer = null;
+      }
+      detailPanel.classList.remove('open');
+      detailPanel.setAttribute('aria-hidden', 'true');
+      selectedId = null;
+      if (layer) {
+        layer.eachLayer(l => l.setStyle(styleFeature(l.feature)));
+        map.fitBounds(layer.getBounds(), { padding: [20, 20] });
+      }
+      [...rowsEl.querySelectorAll('tr')].forEach(tr => tr.classList.remove('selected'));
+      updateSeatSelection();
+    }
+    function openDistrictDetail(id, districtLayer) {
+      const p = districtById(id);
+      if (!p) return;
+      if (precinctLayer) precinctLayer.remove();
+      const precincts = precinctFeatures(id);
+      precinctLayer = L.geoJSON(precincts, {
+        style: precinctStyle,
+        onEachFeature: (feature, lyr) => {
+          lyr.bindPopup(precinctPopupHtml(feature.properties));
+          lyr.on('mouseover', () => lyr.setStyle({ weight: 1.4, color: '#111' }));
+          lyr.on('mouseout', () => lyr.setStyle(precinctStyle(feature)));
+        }
+      }).addTo(map);
+      precinctLayer.bringToFront();
+      detailTitle.textContent = `${chamberName()} ${p.district}`;
+      detailSubtitle.textContent = `${viewLabels().title} - precinct drill-down`;
+      detailBody.innerHTML = `
+        <div class="detail-stat-grid">
+          <div class="detail-stat"><strong class="winner-${p.winner}">${p.winner}</strong><span>Winner</span></div>
+          <div class="detail-stat"><strong>${signedMargin(p.margin)}</strong><span>District margin</span></div>
+          <div class="detail-stat"><strong>${p.harris.toLocaleString()}</strong><span>${viewLabels().dem} votes</span></div>
+          <div class="detail-stat"><strong>${p.trump.toLocaleString()}</strong><span>${viewLabels().rep} votes</span></div>
+          <div class="detail-stat"><strong>${pct(p.dem_share)}</strong><span>${viewLabels().share}</span></div>
+          <div class="detail-stat"><strong>${p.competitive_rank}</strong><span>Competitiveness rank</span></div>
+        </div>
+        <div class="detail-note">${precincts.length.toLocaleString()} precinct pieces shown inside this district. Close this panel to return to the full map.</div>`;
+      detailPanel.classList.add('open');
+      detailPanel.setAttribute('aria-hidden', 'false');
+      const target = precinctLayer.getLayers().length ? precinctLayer : districtLayer;
+      map.fitBounds(target.getBounds(), { paddingTopLeft: [24, 24], paddingBottomRight: [380, 36] });
+    }
+    function renderMap() {
+      if (layer) layer.remove();
+      if (precinctLayer) {
+        precinctLayer.remove();
+        precinctLayer = null;
+      }
+      detailPanel.classList.remove('open');
+      detailPanel.setAttribute('aria-hidden', 'true');
+      selectedId = null;
+      layer = L.geoJSON(features(), {
+        style: styleFeature,
+        onEachFeature: (feature, lyr) => {
+          lyr.bindPopup(popupHtml(feature.properties));
+          lyr.on('click', () => selectDistrict(feature.properties.district, true));
+          lyr.on('mouseover', () => lyr.setStyle({ weight: 2 }));
+          lyr.on('mouseout', () => lyr.setStyle(styleFeature(feature)));
+        }
+      }).addTo(map);
+      map.fitBounds(layer.getBounds(), { padding: [20, 20] });
+    }
+    function renderSeatStrip() {
+      const data = features().map(f => f.properties)
+        .sort((a, b) => b.dem_share - a.dem_share || Number.parseInt(a.district, 10) - Number.parseInt(b.district, 10));
+      const n = data.length;
+      const medianIndexes = n % 2 ? [(n - 1) / 2] : [n / 2 - 1, n / 2];
+      const medianText = medianIndexes.map(i => `${chamber === 'house' ? 'HD' : 'SD'} ${data[i].district} (${signedMargin(data[i].margin)})`).join(' / ');
+      document.getElementById('medianSeatLabel').textContent = `Median: ${medianText}`;
+      document.getElementById('seatStripTitle').textContent = `${chamberName()} districts by ${viewLabels().share}`;
+      seatBarsEl.innerHTML = data.map((p, i) => {
+        const medianClass = medianIndexes.includes(i) ? ' median' : '';
+        const selectedClass = p.district === selectedId ? ' selected' : '';
+        const title = `${chamberName()} ${p.district}: ${signedMargin(p.margin)}, ${viewLabels().share} ${pct(p.dem_share)}, rank ${p.competitive_rank}`;
+        return `<button type="button" class="seat-bar${medianClass}${selectedClass}" data-id="${p.district}" title="${title}" style="background:${colorFor(p.margin)}">${p.district}</button>`;
+      }).join('');
+      seatBarsEl.querySelectorAll('.seat-bar').forEach(btn => btn.addEventListener('click', () => selectDistrict(btn.dataset.id, true)));
+    }
+    function renderRows() {
+      const q = searchEl.value.trim().toLowerCase();
+      const districtNumber = p => Number.parseInt(p.district, 10) || 0;
+      const sorters = {
+        rank: (a, b) => a.competitive_rank - b.competitive_rank,
+        district: (a, b) => districtNumber(a) - districtNumber(b),
+        winner: (a, b) => a.winner.localeCompare(b.winner) || a.competitive_rank - b.competitive_rank,
+        margin: (a, b) => Math.abs(a.margin) - Math.abs(b.margin),
+        share: (a, b) => a.dem_share - b.dem_share,
+      };
+      const data = features().map(f => f.properties)
+        .sort((a, b) => {
+          const base = (sorters[sortKey] || sorters.rank)(a, b);
+          const tied = base || a.competitive_rank - b.competitive_rank || districtNumber(a) - districtNumber(b);
+          return sortDir === 'asc' ? tied : -tied;
+        })
+        .filter(p => !q || `${p.NAMELSAD} ${p.winner} ${p.margin_label}`.toLowerCase().includes(q));
+      document.getElementById('shareHeader').innerHTML = `${viewLabels().share}<span class="sort-mark"></span>`;
+      document.querySelectorAll('th button[data-sort]').forEach(btn => {
+        const active = btn.dataset.sort === sortKey;
+        btn.classList.toggle('active', active);
+        const mark = btn.querySelector('.sort-mark');
+        if (mark) mark.textContent = active ? (sortDir === 'asc' ? '^' : 'v') : '';
+      });
+      rowsEl.innerHTML = data.map(p => `
+        <tr data-id="${p.district}">
+          <td class="rank">${p.competitive_rank}</td>
+          <td class="dist">${chamberName()} ${p.district}</td>
+          <td class="winner-${p.winner}">${p.winner}</td>
+          <td class="right">${signedMargin(p.margin)}</td>
+          <td class="right">${pct(p.dem_share)}</td>
+        </tr>`).join('');
+      rowsEl.querySelectorAll('tr').forEach(tr => tr.addEventListener('click', () => selectDistrict(tr.dataset.id, true)));
+    }
+    function renderSummary() {
+      const data = features().map(f => Math.abs(f.properties.margin)).sort((a, b) => a - b);
+      const median = data.length % 2 ? data[(data.length - 1) / 2] : (data[data.length / 2 - 1] + data[data.length / 2]) / 2;
+      document.getElementById('seatCount').textContent = data.length;
+      document.getElementById('medianMargin').textContent = (median * 100).toFixed(1);
+      document.getElementById('legendTitle').textContent = viewLabels().title;
+      document.getElementById('legendLeft').textContent = viewLabels().rep + ' +100';
+      document.getElementById('legendRight').textContent = viewLabels().dem + ' +100';
+    }
+    function setChamber(next) {
+      chamber = next;
+      houseBtn.classList.toggle('active', chamber === 'house');
+      senateBtn.classList.toggle('active', chamber === 'senate');
+      renderMap();
+      renderSeatStrip();
+      renderRows();
+      renderSummary();
+    }
+    function setView(next) {
+      view = next;
+      presBtn.classList.toggle('active', view === 'presidential');
+      primaryBtn.classList.toggle('active', view === 'cd5Primary');
+      runoffBtn.classList.toggle('active', view === 'cd5Runoff');
+      renderMap();
+      renderSeatStrip();
+      renderRows();
+      renderSummary();
+    }
+    houseBtn.addEventListener('click', () => setChamber('house'));
+    senateBtn.addEventListener('click', () => setChamber('senate'));
+    presBtn.addEventListener('click', () => setView('presidential'));
+    primaryBtn.addEventListener('click', () => setView('cd5Primary'));
+    runoffBtn.addEventListener('click', () => setView('cd5Runoff'));
+    searchEl.addEventListener('input', renderRows);
+    detailClose.addEventListener('click', closeDistrictDetail);
+    document.querySelectorAll('th button[data-sort]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.sort;
+        if (sortKey === next) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortKey = next;
+          sortDir = next === 'share' ? 'desc' : 'asc';
+        }
+        renderRows();
+      });
+    });
+    setChamber('house');
+  </script>
+</body>
+</html>
